@@ -1,0 +1,27 @@
+[project]
+name = "crocs"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.0",
+    "torchvision>=0.15",
+    "numpy",
+    "opencv-python>=4.8",
+    "shapely>=2.0",
+    "segment-anything",
+    "sam2>=1.1.0",
+    "tqdm",
+    "pyyaml>=6.0",
+    "scikit-learn>=1.0",
+    "rasterio>=1.3",
+]
+
+[tool.black]
+line-length = 88
+
+[tool.ruff]
+line-length = 88
+select = ["F", "E", "W", "I"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["crocs"]

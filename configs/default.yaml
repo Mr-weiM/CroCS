@@ -1,0 +1,105 @@
+# CroCS 配置文件
+# 将下方路径替换为你的实际数据路径
+
+# ============================================================================
+# 数据路径
+# 数据集已按 7:1:2 划分为 train / val / test
+# ============================================================================
+data:
+  # --- WHU 数据集 (新西兰基督城, nadir 航拍) ---
+  # 数据集名称选择: "whu" | "zhengzhou"
+  dataset: whu
+
+  # 阶段一 (无变化标注): images 和 vectors 即可
+  train:
+    image_dir: /root/autodl-tmp/WHU/train/images
+    vector_dir: /root/autodl-tmp/WHU/train/vectors
+  val:
+    image_dir: /root/autodl-tmp/WHU/val/images
+    vector_dir: /root/autodl-tmp/WHU/val/vectors
+  test:
+    image_dir: /root/autodl-tmp/WHU/test/images
+    vector_dir: /root/autodl-tmp/WHU/test/vectors
+
+  # 遥感影像格式: .tif / .tiff / .npy (3通道, 256x256)
+  image_size: 256
+
+# ============================================================================
+# SAM2 模型 (Hiera-B+ backbone)
+# ============================================================================
+# 下载: https://github.com/facebookresearch/sam2
+# 使用 HuggingFace: python -c "from sam2.build_sam import build_sam2_hf; build_sam2_hf('facebook/sam2.1-hiera-base-plus')"
+sam2:
+  checkpoint: /root/autodl-tmp/sam2.1_hiera_base_plus.pt
+  config: configs/sam2.1/sam2.1_hiera_b+.yaml
+
+# ============================================================================
+# 模型超参数
+# ============================================================================
+model:
+  # Polygon Encoder
+  polygon:
+    num_points: 64          # 边界重采样点数
+    boundary_dim: 256       # 边界嵌入维度
+    geom_dim: 64            # 几何特征嵌入维度
+    output_dim: 256         # 最终嵌入维度
+    nhead: 8                # Transformer 注意力头数
+
+  # SAM Adapter (hardcoded in AdaptedSAMEncoder: bottleneck=96, one per Hiera block, 24 total)
+  # The values below are NOT read by the code — edit sam_encoder.py directly to change.
+
+# ============================================================================
+# 训练 - 阶段一 (无变化标注预训练)
+# ============================================================================
+stage1:
+  output_dir: checkpoints/crocs
+  log_file: checkpoints/crocs/train.log  # 训练日志路径
+  epochs: 30
+  batch_size: 8
+  lr: 1.5e-4
+  tau: 0.07                # InfoNCE 温度
+  lambda_seg: 0.5           # seg 损失权重(从0.3→0.5)，增大分割监督缓解过拟合
+  grad_clip: 1.0            # 梯度裁剪 max_norm
+  val_every: 3              # 每 N 个 epoch 验证一次
+  patience: 5               # 早停耐心(验证事件次数，5×3=15epoch)
+
+# ============================================================================
+# 消融实验 (ablation study)
+# 训练阶段通过 --no_adapter / --no_fpn / --in_batch_contrastive CLI 覆盖
+# 或在配置文件直接设置以下字段
+# ============================================================================
+ablation:
+  no_adapter: false          # true = 禁用所有 SpatialAdapter，frozen Hiera
+  no_fpn: false              # true = 仅用 S3 层 conv proj + upsample，不用 FPN
+  in_batch_contrastive: false # true = 批内 InfoNCE，不用跨批次 block-diag
+  unidirectional_contrastive: false # true = 仅 poly→pix 方向 InfoNCE
+  seg_bce_only: false        # true = 分割损失仅用 BCE，去掉 Dice
+augmentation:
+  enabled: true               # 是否启用数据增强 (训练时建议开启)
+
+# ============================================================================
+# 评估
+# ============================================================================
+eval:
+  batch_size: 4
+  threshold: 0.5            # 默认二值化阈值 (find_threshold 模式会覆盖)
+  median_kernel: 3          # 后处理 - 中值滤波核
+  morph_close_kernel: 3     # 后处理 - 闭运算核
+  morph_close_iter: 1       # 后处理 - 闭运算迭代次数
+
+# ============================================================================
+# 系统
+# ============================================================================
+system:
+  device: cuda               # cuda / cpu
+  num_workers: 0             # DataLoader workers
+  seed: 42                   # 随机种子
+
+# ============================================================================
+# Comparison experiment settings
+# ============================================================================
+comparison:
+  methods: ["cva", "pca_kmeans", "mad"]
+  pca_components: 5
+  cache_dir: "data/comparison_cache"
+  datasets: ["whu", "zhengzhou"]
