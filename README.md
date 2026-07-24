@@ -27,7 +27,7 @@
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-username/crocs.git
+git clone https://github.com/Mr-weiM/CroCS.git
 cd crocs
 
 # Install dependencies
